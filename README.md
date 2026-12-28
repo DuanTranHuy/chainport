@@ -1,54 +1,86 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/DuanTranHuy/chainport/main/docs/assets/logo.svg" alt="chainport" width="340">
+</p>
+
 # chainport
 
-The boundary between a central limit order book (CLOB) engine and the chain it settles on. The
-engine reads and settles only through the traits and types of this crate, and an adapter crate
-implements them for one kind of chain.
+[![Build Status](https://github.com/DuanTranHuy/chainport/actions/workflows/ci.yml/badge.svg)](https://github.com/DuanTranHuy/chainport/actions)
+[![crates.io](https://img.shields.io/crates/v/chainport.svg)](https://crates.io/crates/chainport)
+[![Documentation](https://docs.rs/chainport/badge.svg)](https://docs.rs/chainport)
 
-## What an adapter implements
+This crate is the plug between an exchange and the blockchain that holds its money. The exchange
+reads the chain and settles trades through these traits, and never needs to know which chain it is.
 
-- `ChainAdapter`: one connection to a chain, cheap to clone. It is asked to:
-  - `connect`, and refuse a chain that is not the configured one or whose custody code it does
-    not know;
-  - give the operator account of an `OperatorKey` (`operator_account`);
-  - hand out its `ChainSource` (`source`) and its `SettlementChain`: `settlement` for an engine
-    alone, `shared_settlement` for several machines that use one operator key;
-  - report the `ChainLimits` (`limits`), the EIP-712 `ClobDomain` (`domain`), and the native
-    token's decimals (`native_decimals`);
-  - follow upgrades of the chain's code (`follow_upgrades`).
+It has no chain client of its own. For each kind of chain you write an adapter, and it brings its own
+client.
 
-  `own_to_shared` and `shared_to_own` move a stored batch between the two kinds of settlement.
-  Their defaults suit a chain where an engine alone stores no batch.
-- `ChainSource`: the reads. Finalized heads (`finalized_head`, `subscribe_finalized`), block
-  hashes and times, a block's `ClobEvent`s (`events`) and settled batches (`settle_batches_in`),
-  and the `ClobState`, ledger, and assets at a block (`clob_state`, `ledger`, `assets`). Every
-  read of a block names its hash. A read that fails or is cut short is an error, never fewer
-  events.
-- `SettlementChain`: how a batch reaches the chain. It goes out in three steps, `sign`, `save`,
-  and `send`, so that nothing is sent that a crash could lose. `unresolved` reports a batch sent
-  earlier whose outcome is not known, and `best_blocks` and `best_view` show when to submit. What
-  became of a batch is told as `TxOutcome`.
+## [Change log](https://github.com/DuanTranHuy/chainport/blob/main/CHANGELOG.md)
 
-## What the host provides
+## Features
 
-The engine implements the stores that an adapter writes to:
+- **Reading:** `ChainSource` gives final blocks, their events, and the balances the chain holds. A
+  failed read is an error, never a shorter list.
+- **Settling:** `SettlementChain` sends a batch in three steps: sign, save, send. A crash in between
+  never loses track of a batch.
+- **Clear outcomes:** `TxOutcome` and `Rejection` say what became of a batch, in the same words for
+  every chain.
+- **Several machines, one key:** `IntentStore` and `SharedSlot` let only the current leader send.
+- **Limits:** `ChainLimits` tells how large a batch may be, how long it stays valid, and what it
+  costs.
+- **Safe keys:** `OperatorKey` is wiped from memory when dropped, and never printed.
+- **Testing:** the `fake` feature adds a store in memory that can lose answers when your test says so.
+- No `unsafe` code.
 
-- `UnresolvedStore`: holds at most one entry, opaque to everyone but the adapter.
-- `IntentStore`: the one open batch of all machines, changed and sent only under the current
-  leader's `Permit`. An adapter uses it through `SharedSlot`, and a watch through `Held`.
+It needs Rust 1.88 or later. The matcher is
+[`clob-engine-core`](https://github.com/DuanTranHuy/clob-core).
 
-## The `fake` feature
+## Usage
 
-`fake` adds `fake::FakeCluster`, an in-memory `IntentStore` for an adapter's tests. It plays
-several leaders, and `fake::Lost` lets the answer to a change, or the change itself, get lost.
-There is no fake chain: an adapter is tested against its own kind of chain.
+Add it to your project:
 
-## What is not here
+```sh
+cargo add chainport
+```
 
-- No chain client (`subxt`, `alloy`, or any other): each adapter brings its own.
-- No engine: rendering for clients, halting order intake, and the settler's policy stay in the
-  engine. From `clob-engine-core` the crate takes `AccountId`, and from `clob-primitives` the
-  batch and market types.
+Then write code that works on any chain. This prints every deposit after block `last`:
 
-## Licence
+```rust
+use chainport::{ChainError, ChainSource, ClobEvent};
+use futures::StreamExt;
 
-Apache-2.0.
+async fn print_deposits(chain: &impl ChainSource, mut last: u32) -> Result<(), ChainError> {
+    let mut heads = std::pin::pin!(chain.subscribe_finalized());
+    while let Some(head) = heads.next().await {
+        // A head may skip numbers, so read every block up to it.
+        for number in last + 1..=head?.number {
+            let hash = chain.block_hash(number).await?.ok_or(ChainError::Missing("a final block"))?;
+            for event in chain.events(hash).await?.clob {
+                if let ClobEvent::Deposited { who, asset, amount } = event {
+                    println!("block {number}: {who:?} deposited {amount} of {asset:?}");
+                }
+            }
+            last = number;
+        }
+    }
+    Ok(())
+}
+```
+
+To support a chain, implement `ChainAdapter`, `ChainSource`, and `SettlementChain` for it.
+
+## Before you use it for real money
+
+- **Save before you send.** `save` must return only once the batch is on disk. Without that, a crash
+  can send the same batch twice or forget it.
+- **An outcome you do not know is not a failure.** Wait for the watch to tell, and send nothing else
+  meanwhile.
+- **Never return fewer events.** If a read is cut short, return an error.
+- **Name what you know, refuse the rest.** An answer that the adapter cannot name is `Undecodable`,
+  and an upgrade it does not know stops it.
+
+The [documentation](https://docs.rs/chainport) covers writing an adapter, settling, and running
+several machines.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](https://github.com/DuanTranHuy/chainport/blob/main/LICENSE).

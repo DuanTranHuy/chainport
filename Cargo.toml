@@ -11,7 +11,7 @@ readme = "README.md"
 documentation = "https://docs.rs/chainport"
 keywords = ["clob", "exchange", "blockchain", "settlement", "adapter"]
 categories = ["asynchronous", "cryptography::cryptocurrencies", "finance"]
-include = ["/src", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [features]
 # `fake`: an in-memory `IntentStore` for the adapters' tests.
@@ -25,6 +25,10 @@ futures = "0.3.31"
 hex = "0.4.3"
 thiserror = "2.0"
 zeroize = "1.8.1"
+
+# docs.rs shows the `fake` module too.
+[package.metadata.docs.rs]
+all-features = true
 
 [dev-dependencies]
 tokio = { version = "1.45.0", features = ["macros", "rt"] }
