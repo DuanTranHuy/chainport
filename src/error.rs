@@ -17,11 +17,15 @@ pub enum ChainError {
 	/// Chain data does not decode with the types the adapter knows.
 	#[error("chain data does not decode: {0}")]
 	Decode(String),
+	/// The chain reported a Clob event the adapter does not know; the text names it.
 	#[error("unknown Clob event {0}")]
 	UnknownClobEvent(String),
 	/// The chain's custody code (the Clob pallet) is not a version the adapter knows.
 	#[error("the Clob pallet of runtime spec {spec_version} is not one this engine knows")]
-	ClobPalletChanged { spec_version: u32 },
+	ClobPalletChanged {
+		/// The runtime spec version that was found.
+		spec_version: u32,
+	},
 	/// The chain or its custody contract is not the one the engine is configured for, or it
 	/// holds something only another holder of the operator key could have sent.
 	#[error("not the configured chain: {0}")]

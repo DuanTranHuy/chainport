@@ -19,15 +19,20 @@ pub struct Permit(pub u64);
 /// Why a call to the store did not do what was asked. After all but `Unknown` nothing changed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum IntentError {
+	/// The permit has ended.
 	#[error("not leader: the permit has ended")]
 	NotLeader,
 	/// Another signing is open than the one that was named.
 	#[error("stale revision: the open batch is of revision {open}")]
-	Stale { open: u64 },
+	Stale {
+		/// The revision of the batch that is open.
+		open: u64,
+	},
 	/// The change, or one before it, may be durable now or later. Nothing is sent and nothing is
 	/// changed until `load` answers again.
 	#[error("outcome unknown: what became of the last change of the open batch is not known yet")]
 	Unknown,
+	/// `open` found a batch already open.
 	#[error("a batch is already open")]
 	Occupied,
 	/// No batch is open, or another one.
@@ -44,7 +49,9 @@ pub enum IntentError {
 /// How many signed transactions of one batch a store keeps, and their bytes together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SignedLimits {
+	/// The most signed transactions of one batch.
 	pub versions: usize,
+	/// The most bytes of those transactions together.
 	pub bytes: usize,
 }
 
@@ -85,9 +92,11 @@ pub trait IntentStore: fmt::Debug + Send + Sync {
 /// Whether the store takes another signed transaction of the open batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Room {
+	/// At least two more fit.
 	Free,
 	/// One more, and none after it.
 	Last,
+	/// No more fit.
 	Full,
 }
 
@@ -99,14 +108,17 @@ pub struct SharedSlot {
 }
 
 impl SharedSlot {
+	/// The store as used under `permit`.
 	pub fn new(store: Arc<dyn IntentStore>, permit: Permit) -> SharedSlot {
 		SharedSlot { store, permit }
 	}
 
+	/// What is open now.
 	pub async fn load(&self) -> Result<Option<SavedBatch>, ChainError> {
 		Ok(self.store.load(self.permit).await?)
 	}
 
+	/// Opens `batch` in the empty slot.
 	pub async fn open(&self, batch: SignedBatch) -> Result<SavedBatch, ChainError> {
 		match self.store.open(self.permit, batch.clone()).await {
 			Ok(revision) => Ok(SavedBatch { batch, revision }),
@@ -135,6 +147,7 @@ impl SharedSlot {
 		.into())
 	}
 
+	/// Room for more signed transactions of `batch`, estimated from the size of its newest one.
 	pub fn room(&self, batch: &SignedBatch) -> Room {
 		let limits = self.store.limits();
 		let held: usize = batch.signed.iter().map(Vec::len).sum();
@@ -151,6 +164,7 @@ impl SharedSlot {
 		}
 	}
 
+	/// See [`IntentStore::matches_records`].
 	pub async fn matches_records(&self, settled: Batch<AccountId>) -> Result<bool, ChainError> {
 		Ok(self.store.matches_records(self.permit, settled).await?)
 	}
@@ -159,6 +173,7 @@ impl SharedSlot {
 /// What a look at the store found.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Synced {
+	/// The store holds what this watch last saw.
 	Same,
 	/// A change whose outcome was not known became durable.
 	Changed(SignedBatch),
@@ -179,6 +194,7 @@ pub struct Held {
 }
 
 impl Held {
+	/// Holds the open batch `saved` for its watch.
 	pub fn new(slot: SharedSlot, saved: &SavedBatch) -> Held {
 		Held {
 			slot,
@@ -189,6 +205,7 @@ impl Held {
 		}
 	}
 
+	/// The slot the batch is held in.
 	pub fn slot(&self) -> &SharedSlot {
 		&self.slot
 	}
@@ -212,6 +229,7 @@ impl Held {
 		}
 	}
 
+	/// Replaces the open batch by `batch`: the same one, with new signed transactions after the old.
 	pub async fn append(&mut self, batch: SignedBatch) -> Result<(), ChainError> {
 		let SharedSlot { store, permit } = &self.slot;
 		self.revision = store.append(*permit, self.revision, batch).await?;

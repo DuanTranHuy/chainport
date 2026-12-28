@@ -29,34 +29,47 @@ impl fmt::Display for BlockHash {
 	}
 }
 
+/// A block, by number and hash.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BlockRef {
+	/// Block number.
 	pub number: u32,
+	/// Block hash.
 	pub hash: [u8; 32],
 }
 
 /// The custody contract's mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChainMode {
+	/// Normal operation.
 	#[default]
 	Active,
 	/// Only settling works until `until`; the chain then freezes. A block number or a Unix
 	/// second, in the unit of `ChainLimits::withdraw_timeout`.
 	Draining {
+		/// When draining ends.
 		until: u32,
 	},
+	/// The freeze is in force until the chain is unfrozen.
 	Frozen,
 }
 
 /// The Clob state at one block.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClobState {
+	/// The last settled batch number.
 	pub last_batch_id: u64,
+	/// The last journal `seq` a settled batch covered.
 	pub last_seq: u64,
+	/// The current settlement epoch.
 	pub epoch: u32,
+	/// The custody contract's mode.
 	pub mode: ChainMode,
+	/// The operator account; `None` when none is set.
 	pub operator: Option<AccountId>,
+	/// The treasury account; `None` when none is set.
 	pub treasury: Option<AccountId>,
+	/// The account that collects fees; `None` when none is set.
 	pub fee_account: Option<AccountId>,
 	/// Withdraw requests the chain still holds.
 	pub live_withdrawals: u32,
@@ -66,22 +79,28 @@ pub struct ClobState {
 /// moves backwards.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ChainView {
+	/// The finalized block.
 	pub finalized: BlockRef,
+	/// The Clob state at that block.
 	pub state: ClobState,
 }
 
 /// One asset as the chain describes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChainAsset {
+	/// The asset's id.
 	pub kind: AssetKind,
 	/// The token contract users deposit and withdraw with; the zero address for the native coin.
 	pub token: [u8; 20],
+	/// The asset's ticker symbol.
 	pub symbol: String,
+	/// Decimal places of one whole unit.
 	pub decimals: u8,
 	/// The smallest balance the chain keeps.
 	pub min_balance: u128,
 	/// The custody reserve of this asset.
 	pub reserve: u128,
+	/// Whether the asset is listed.
 	pub listed: bool,
 }
 
@@ -99,6 +118,7 @@ impl ChainAsset {
 /// Every asset the chain knows, native first and then by id.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AssetsView {
+	/// Each asset by its id.
 	pub assets: BTreeMap<AssetKind, ChainAsset>,
 	/// For a chain where every token address is this prefix and then the asset id
 	/// (`prefixed_token`), so an asset that is gone from `assets` still has its address.
@@ -129,15 +149,20 @@ pub fn prefixed_token(prefix: [u8; 4], kind: AssetKind) -> [u8; 20] {
 /// The best block, the Clob state there, and the operator's account nonce there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BestView {
+	/// The best block.
 	pub block: BlockRef,
+	/// The Clob state at that block.
 	pub state: ClobState,
+	/// The operator's transaction nonce at that block.
 	pub nonce: u64,
 }
 
 /// The native token as the engine presents it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeAsset {
+	/// The native token's ticker symbol.
 	pub symbol: String,
+	/// Decimal places of one whole token.
 	pub decimals: u8,
 }
 

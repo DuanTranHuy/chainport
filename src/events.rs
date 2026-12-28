@@ -29,75 +29,130 @@ pub const CLOB_EVENT_NAMES: [&str; 16] = [
 /// its `DispatchError`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClobEvent {
+	/// The operator was set or removed.
 	OperatorSet {
+		/// The new operator; `None` when there is none.
 		operator: Option<AccountId>,
 	},
+	/// The fee account was set.
 	FeeAccountSet {
+		/// The new fee account.
 		account: AccountId,
 	},
+	/// A treasury-funded market was listed.
 	MarketCreated {
+		/// The new market's id.
 		id: MarketId,
+		/// Assets, tick and lot sizes, fees, bands, and limits.
 		config: MarketConfig,
+		/// Reference price in ticks until the first trade.
 		initial_price_ticks: u64,
+		/// Base asset the treasury funded the market with, in its smallest units.
 		base_amount: u128,
+		/// Quote asset the treasury funded the market with, in its smallest units.
 		quote_amount: u128,
+		/// Base units credited to the treasury's ledger, at most `base_amount`.
 		base_credited: u128,
+		/// Quote units credited to the treasury's ledger, at most `quote_amount`.
 		quote_credited: u128,
 	},
+	/// A market's trading rules changed.
 	MarketUpdated {
+		/// The market.
 		id: MarketId,
+		/// The new configuration.
 		config: MarketConfig,
 	},
+	/// An account deposited on chain.
 	Deposited {
+		/// The depositor.
 		who: AccountId,
+		/// The deposited asset.
 		asset: AssetKind,
+		/// Amount in the asset's smallest units.
 		amount: u128,
 	},
+	/// An account asked to withdraw.
 	WithdrawRequested {
+		/// The request id, assigned on chain.
 		id: WithdrawId,
+		/// The requesting account.
 		who: AccountId,
+		/// The asset to withdraw.
 		asset: AssetKind,
+		/// Requested amount in the asset's smallest units.
 		amount: u128,
 	},
+	/// A settlement batch was applied on chain.
 	BatchSettled {
+		/// The batch's settlement epoch.
 		epoch: Epoch,
+		/// The batch number.
 		batch_id: u64,
+		/// The last journal `seq` the batch covers.
 		seq_end: u64,
+		/// Keccak-256 Merkle root of the covered records.
 		inputs_root: [u8; 32],
+		/// Keccak-256 Merkle root of the fills those records made.
 		fills_root: [u8; 32],
 	},
+	/// A withdraw request was paid out.
 	Withdrawn {
+		/// The request.
 		id: WithdrawId,
+		/// The account paid.
 		who: AccountId,
+		/// The asset paid.
 		asset: AssetKind,
+		/// Amount paid in the asset's smallest units.
 		amount: u128,
 	},
+	/// A withdraw request was rejected: a batch answered it with 0.
 	WithdrawRejected {
+		/// The request.
 		id: WithdrawId,
 	},
+	/// The payout of a withdraw request failed.
 	WithdrawFailed {
+		/// The request.
 		id: WithdrawId,
 	},
+	/// The custody contract's mode changed.
 	ModeChanged {
+		/// The new mode.
 		mode: ChainMode,
 	},
+	/// The chain left the frozen mode and started a new epoch.
 	Unfrozen {
+		/// The new settlement epoch.
 		epoch: Epoch,
 	},
+	/// While frozen, an account withdrew directly, without the operator.
 	EmergencyWithdrawn {
+		/// The withdrawing account.
 		who: AccountId,
+		/// The withdrawn asset.
 		asset: AssetKind,
+		/// Amount paid out in the asset's smallest units.
 		amount: u128,
 	},
+	/// A stale withdraw request was removed.
 	StaleWithdrawReaped {
+		/// The request.
 		id: WithdrawId,
 	},
+	/// The treasury account was set.
 	TreasurySet {
+		/// The new treasury.
 		account: AccountId,
 	},
+	/// An account added to the custody reserve of an asset.
 	ReserveFunded {
+		/// The funder.
 		who: AccountId,
+		/// The funded asset.
 		asset: AssetKind,
+		/// Amount in the asset's smallest units.
 		amount: u128,
 	},
 }
@@ -138,7 +193,9 @@ impl ClobEvent {
 /// change to a token, `MarketCreated`, or `ReserveFunded`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockEvents {
+	/// The block's events, in block order.
 	pub clob: Vec<ClobEvent>,
+	/// Whether `AssetsView` may differ from the block before.
 	pub assets_changed: bool,
 }
 

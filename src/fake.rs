@@ -34,6 +34,7 @@ struct State {
 	asked: Vec<Batch<AccountId>>,
 }
 
+/// The fake store. It is shared by all the machines of a test.
 #[derive(Debug)]
 pub struct FakeCluster(Mutex<State>);
 
@@ -70,6 +71,7 @@ impl FakeCluster {
 		Permit(state.permits)
 	}
 
+	/// Makes the answer to the next change, or the change itself, get lost.
 	pub fn lose_next(&self, lost: Lost) {
 		self.state().lose = Some(lost);
 	}
@@ -89,6 +91,7 @@ impl FakeCluster {
 		self.state().unknown = false;
 	}
 
+	/// Sets what `limits` answers from now on.
 	pub fn set_limits(&self, limits: SignedLimits) {
 		self.state().limits = limits;
 	}

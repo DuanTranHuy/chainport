@@ -9,8 +9,9 @@ const SECP256K1_ORDER: [u8; 32] = [
 	0xBA, 0xAE, 0xDC, 0xE6, 0xAF, 0x48, 0xA0, 0x3B, 0xBF, 0xD2, 0x5E, 0x8C, 0xD0, 0x36, 0x41, 0x41,
 ];
 
+/// The operator key is not a usable secp256k1 secret key.
 #[derive(Debug, thiserror::Error)]
-#[error("CLOB_OPERATOR_KEY is not a usable secp256k1 secret key")]
+#[error("the operator key is not a usable secp256k1 secret key")]
 pub struct InvalidOperatorKey;
 
 /// The operator's 32-byte secp256k1 secret key. Its memory is wiped on drop, and `Debug`
@@ -32,6 +33,7 @@ impl OperatorKey {
 		in_range.then_some(OperatorKey(secret))
 	}
 
+	/// The raw secret key bytes. Never log or show them.
 	pub fn secret(&self) -> &[u8; 32] {
 		&self.0
 	}

@@ -14,7 +14,9 @@ use std::{future::Future, sync::Arc};
 pub trait ChainAdapter: Clone + Send + Sync + 'static {
 	/// Where the chain is, and whatever else the adapter must be told about it.
 	type Config: Clone + Send + Sync + 'static;
+	/// The reads of this chain.
 	type Source: ChainSource + 'static;
+	/// The settlement of batches on this chain.
 	type Settlement: SettlementChain + 'static;
 
 	/// Connects to the configured node, and refuses a chain whose custody code it does not know
@@ -61,6 +63,7 @@ pub trait ChainAdapter: Clone + Send + Sync + 'static {
 	) -> Result<Option<Vec<u8>>, ChainError> {
 		Ok(None)
 	}
+	/// The chain's limits.
 	fn limits(&self) -> Result<ChainLimits, ChainError>;
 	/// The EIP-712 domain at `at`.
 	fn domain(&self, at: BlockHash) -> impl Future<Output = Result<ClobDomain, ChainError>> + Send;
@@ -79,6 +82,7 @@ pub trait ChainSource: Send + Sync {
 	fn first_block(&self) -> u32 {
 		1
 	}
+	/// The newest finalized block.
 	fn finalized_head(&self) -> impl Future<Output = Result<BlockRef, ChainError>> + Send;
 	/// New finalized heads; a head may skip numbers. The stream ends when the subscription
 	/// drops.
@@ -92,10 +96,12 @@ pub trait ChainSource: Send + Sync {
 	) -> impl Future<Output = Result<bool, ChainError>> + Send {
 		async { Ok(false) }
 	}
+	/// The hash of block `number`; `None` when the node gives no block of that number.
 	fn block_hash(
 		&self,
 		number: u32,
 	) -> impl Future<Output = Result<Option<BlockHash>, ChainError>> + Send;
+	/// The hash of the parent of block `at`.
 	fn parent_hash(
 		&self,
 		at: BlockHash,
@@ -115,6 +121,7 @@ pub trait ChainSource: Send + Sync {
 	) -> impl Future<Output = Result<Vec<Batch<AccountId>>, ChainError>> + Send;
 	/// The block's time, in Unix milliseconds.
 	fn timestamp_ms(&self, at: BlockHash) -> impl Future<Output = Result<u64, ChainError>> + Send;
+	/// The Clob state at `at`.
 	fn clob_state(
 		&self,
 		at: BlockHash,

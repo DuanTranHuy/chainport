@@ -3,7 +3,9 @@
 /// How long the chain lets something wait, in its own unit of time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Timeout {
+	/// A number of blocks.
 	Blocks(u32),
+	/// A number of seconds.
 	Seconds(u32),
 }
 
@@ -50,6 +52,7 @@ pub struct ChainLimits {
 	/// New orders wait once the newest final block is older than this, by its own timestamp.
 	/// `None` never holds them for it.
 	pub max_head_age_ms: Option<u64>,
+	/// What settling a batch costs a block.
 	pub batch_cost: BatchCost,
 }
 
@@ -57,8 +60,11 @@ pub struct ChainLimits {
 /// and withdraw answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BatchCost {
+	/// The cost of a batch with no deltas and no withdraw answers.
 	pub base: u64,
+	/// The cost each delta adds.
 	pub per_delta: u64,
+	/// The cost each withdraw answer adds.
 	pub per_withdrawal: u64,
 	/// The units a millisecond of block time holds.
 	pub per_ms: u64,

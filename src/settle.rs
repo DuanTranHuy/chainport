@@ -14,6 +14,7 @@ pub type TxWatch = Pin<Box<dyn Stream<Item = TxOutcome> + Send>>;
 pub enum Signing {
 	/// Valid at the block it was built at, and not sent.
 	Signed(SignedBatch),
+	/// Nothing was signed that can be sent.
 	NotSent(NotSent),
 }
 
@@ -23,6 +24,7 @@ pub enum Submitted {
 	/// it answered with an error, or whose batches are saved first, reports every attempted send
 	/// like this.
 	Watching(TxWatch),
+	/// The batch did not go out.
 	NotSent(NotSent),
 }
 
@@ -47,7 +49,12 @@ pub enum NotSent {
 	/// The transaction pool rejected a transaction that was valid at the best block, for a
 	/// reason that passes: its order, its price, or a full pool. The settler retries it without
 	/// end, so no other refusal may be reported here.
-	PoolRejected { code: i32, message: String },
+	PoolRejected {
+		/// The pool's error code.
+		code: i32,
+		/// The pool's error message.
+		message: String,
+	},
 	/// Nothing can be sent until the operator acts. An operator that cannot pay is
 	/// `Invalid(Rejection::CannotPay)`.
 	Refused(String),
@@ -81,10 +88,13 @@ impl Rejection {
 
 /// A batch that was sent before this connection and whose outcome is still unknown.
 pub struct Unresolved {
+	/// The batch number.
 	pub batch_id: u64,
+	/// The last journal `seq` the batch covers.
 	pub seq_end: u64,
 	/// The block it was built at.
 	pub era: BlockRef,
+	/// Reports what becomes of it.
 	pub watch: TxWatch,
 }
 
@@ -102,17 +112,25 @@ pub enum DispatchFailure {
 /// What became of a submitted transaction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TxOutcome {
+	/// The transaction is in a best block, which may still be replaced.
 	InBest {
+		/// The block that has it.
 		block: BlockRef,
+		/// Whether the batch applied there, or why it failed.
 		result: Result<(), DispatchFailure>,
 	},
+	/// The block that has the transaction is final.
 	Finalized {
+		/// The final block.
 		block: BlockRef,
 	},
 	/// No longer in the best block. The pool keeps it and includes it again.
 	Retracted,
+	/// The node dropped the transaction from its pool; the text says why.
 	Dropped(String),
+	/// The node found the transaction invalid; the text says why.
 	Invalid(String),
+	/// The node reported an error for the transaction; the text describes it.
 	Error(String),
 	/// Not an end: the transaction was sent and may still land, but the node keeps refusing it
 	/// for this reason. The adapter goes on trying; new orders wait until it is `Unstuck`.
