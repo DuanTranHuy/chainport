@@ -1,0 +1,30 @@
+[package]
+name = "chainport"
+version = "0.1.0"
+description = "The boundary between a central limit order book engine and the chain it settles on: adapter traits, events, views, and outcomes."
+license = "Apache-2.0"
+authors = ["DuanTranHuy"]
+edition = "2021"
+rust-version = "1.88"
+repository = "https://github.com/DuanTranHuy/chainport"
+readme = "README.md"
+documentation = "https://docs.rs/chainport"
+keywords = ["clob", "exchange", "blockchain", "settlement", "adapter"]
+categories = ["asynchronous", "cryptography::cryptocurrencies", "finance"]
+include = ["/src", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[features]
+# `fake`: an in-memory `IntentStore` for the adapters' tests.
+fake = []
+
+# No chain client belongs here (`subxt`, `alloy`, or any other): each adapter crate has its own.
+[dependencies]
+clob-engine-core = "0.3.0"
+clob-primitives = { version = "0.1.4", features = ["std"] }
+futures = "0.3.31"
+hex = "0.4.3"
+thiserror = "2.0"
+zeroize = "1.8.1"
+
+[dev-dependencies]
+tokio = { version = "1.45.0", features = ["macros", "rt"] }
